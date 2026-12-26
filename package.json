@@ -1,0 +1,27 @@
+{
+  "name": "scrabble-live",
+  "version": "3.0.12",
+  "description": "Retransmission en direct d'une finale de Scrabble classique francophone : émetteur smartphone (application Android installable) + spectateurs temps réel, projecteur. Node.js, SSE, zéro dépendance.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node tools/test-smoke.js",
+    "test:e2e": "node tools/test-e2e.js",
+    "test:layout": "node tools/test-layout.js",
+    "icons": "node tools/gen-icons.js",
+    "test:reprise": "node tools/test-reprise.js",
+    "test:pwa": "node tools/test-pwa.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "scrabble",
+    "retransmission",
+    "live",
+    "pwa",
+    "sse"
+  ]
+}

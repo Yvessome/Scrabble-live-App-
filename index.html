@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Scrabble Live — retransmission de finale en direct</title>
+<meta name="description" content="Retransmission en direct d'une finale de Scrabble classique francophone : l'émetteur saisit les coups sur son téléphone, les spectateurs suivent la grille, les scores et le fil en temps réel.">
+<meta name="theme-color" content="#12263a">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scrabble Live">
+<meta name="application-name" content="Scrabble Live">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<script>
+/* Rôle de la page déterminé avant tout affichage (aucun clignotement) :
+   /emetteur → saisie · /spectateur, /, /salle → affichage public · sinon démo. */
+(function () {
+  var p = location.pathname || "", q = new URLSearchParams(location.search);
+  var v = q.get("vue");
+  if (!v) v = /emetteur/.test(p) ? "emetteur" : (/spectateur|salle|ecran/.test(p) ? "spectateur" : "demo");
+  document.body.className += " mode-" + v;
+  if (/salle|ecran/.test(p) || q.get("ecran") === "salle") document.body.className += " salle";
+  window.__role = v;
+})();
+</script>
+
+<header class="topbar">
+  <div class="logo-tile">S</div>
+  <div>
+    <h1>SCRABBLE <span>LIVE</span></h1>
+    <p>Retransmission en direct — Finale de Scrabble classique francophone</p>
+  </div>
+  <div class="badges">
+    <span class="badge">Mode démonstration</span>
+    <span class="badge">Saisie manuelle smartphone</span>
+    <span class="badge live"><span class="dot"></span>EN DIRECT</span>
+  </div>
+</header>
+
+<section class="intro">
+  <h2>Une seule personne, un smartphone, et toute la salle suit la partie en direct.</h2>
+  <p>À gauche, <b>l'écran de l'émetteur</b> : la personne au bord de la table saisit le tirage, puis le mot directement sur un <b>plateau miniature fidèle au vrai plateau</b> — le <b>score est calculé automatiquement</b> selon la position (primes de lettres et de mots, mots croisés, bonification Scrabble de +50). En cas de contestation ou de sanction, elle sélectionne la <b>décision du nouveau règlement</b> et précise la <b>raison affichée aux spectateurs</b>. À droite, <b>l'écran du spectateur</b> se met à jour <b>automatiquement, sans jamais rafraîchir la page</b>. Essayez : touchez « Envoyer aux spectateurs », ou lancez la partie d'exemple.</p>
+  <div class="choice-chips">
+    <span>Score calculé automatiquement sur le plateau</span>
+    <span>Sanctions du nouveau règlement (FISF 2025-2026)</span>
+    <span>Diffusion : Internet public + Wi-Fi de la salle</span>
+    <span>Joueurs : noms fictifs, modifiables</span>
+    <span>Temps réel : diffusion immédiate à toute la salle (SSE)</span>
+  </div>
+</section>
+
+<!-- ================= BARRE DE DÉMARRAGE ================= -->
+<section class="startbar-wrap" aria-label="Démarrage d'une nouvelle partie">
+  <div class="startbar">
+    <div class="start-head">
+      <div>
+        <h2 id="setupTitle">🏁 Débutez une nouvelle partie</h2>
+        <p>Précisez ici le <b>nom de la partie</b>, les <b>noms des joueurs et leur position</b> (position 1 à gauche, position 2 à droite sur l'écran des spectateurs), <b>qui commence</b> et le <b>chronomètre dégressif</b> de chaque joueur — par exemple 20 minutes chacun : après un mot joué, il restera un peu moins de 20 minutes au joueur concerné. Tout est transmis aussitôt aux spectateurs.</p>
+      </div>
+      <button class="mini-action-btn" id="setupToggleBtn" style="display:none;">Modifier la configuration</button>
+    </div>
+
+    <div id="startPanel">
+      <div class="first-run-steps" aria-label="Comment ça marche">
+        <p><b>1.</b> Réglez la partie — noms, qui commence, temps par joueur — puis touchez <b>Démarrer la partie</b>.</p>
+        <p><b>2.</b> À chaque coup : le tirage, puis le mot placé sur le plateau miniature ; le score se calcule tout seul.</p>
+        <p><b>3.</b> La salle suit en direct sur l'écran de salle, et le bouton <b>Rejoindre</b> (code QR) fait entrer les téléphones des spectateurs.</p>
+        <p class="first-run-new"><span class="new-chip">Nouveau</span> Si le joueur prend son temps, touchez <b>📣 Publier le tirage (sans le coup)</b> dans l'onglet <b>Saisie</b> : la salle voit les 7 lettres et cherche, le mot reste secret jusqu'à l'envoi du coup.</p>
+      </div>
+      <div class="start-grid">
+        <div class="start-field span7">
+          <label class="field-label" for="matchNameInput">Nom de la partie</label>
+          <input class="name-input match-name-input" id="matchNameInput" value="Finale du championnat national" maxlength="60" placeholder="Ex : Finale du championnat national">
+        </div>
+        <div class="start-field span5">
+          <span class="field-label">Qui commence ?</span>
+          <div class="first-toggle">
+            <button type="button" class="first-btn active" data-first="A" id="startFirstA"><small>Position 1</small><span id="startFirstNameA">Joueur A</span></button>
+            <button type="button" class="first-btn" data-first="B" id="startFirstB"><small>Position 2</small><span id="startFirstNameB">Joueur B</span></button>
+          </div>
+        </div>
+
+        <div class="start-field span5 position-card a">
+          <label class="field-label" for="startNameAInput">Position 1 · gauche · bleu</label>
+          <input class="name-input" id="startNameAInput" value="Joueur A" maxlength="24">
+        </div>
+        <div class="swap-wrap">
+          <button type="button" class="swap-btn" id="swapPositionsBtn" title="Inverser les positions des deux joueurs">⇄</button>
+        </div>
+        <div class="start-field span5 position-card b">
+          <label class="field-label" for="startNameBInput">Position 2 · droite · rouge</label>
+          <input class="name-input" id="startNameBInput" value="Joueur B" maxlength="24">
+        </div>
+        <div class="start-field span12">
+          <p class="rack-hint" style="margin-top:0;">Astuce : le bouton ⇄ inverse les positions. Les noms se règlent aussi dans le téléphone de l'émetteur — les deux saisies restent synchronisées.</p>
+        </div>
+
+        <div class="start-field span7">
+          <span class="field-label">Chronomètre — temps par joueur (compte à rebours)</span>
+          <div class="clock-pills" id="clockPills">
+            <button type="button" class="clock-pill" data-min="10">10 min</button>
+            <button type="button" class="clock-pill" data-min="15">15 min</button>
+            <button type="button" class="clock-pill active" data-min="20">20 min</button>
+            <button type="button" class="clock-pill" data-min="25">25 min</button>
+            <button type="button" class="clock-pill" data-min="30">30 min</button>
+            <span class="clock-custom"><input type="number" id="clockCustomInput" min="1" max="180" step="1" value="20" aria-label="Minutes personnalisées"> min / joueur</span>
+          </div>
+        </div>
+        <div class="start-field span5">
+          <span class="field-label">Affichage et départ du chrono</span>
+          <div class="toggle-row">
+            <label class="check-chip"><input type="checkbox" id="showClocksCheckbox" checked> Temps visibles aux spectateurs</label>
+            <label class="check-chip"><input type="checkbox" id="autoClockCheckbox" checked> Chronomètre en marche dès le départ</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="start-actions">
+        <button class="start-btn" id="startMatchBtn">▶ Démarrer la partie</button>
+        <span class="clock-custom" id="emitterTokenWrap"><input type="password" id="emitterTokenInput" placeholder="Code émetteur" autocomplete="off" aria-label="Code émetteur du serveur"> <span>code serveur</span></span>
+        <p class="start-hint">Démarrer (ou reconfigurer) réinitialise la grille, les scores, les chevalets et le fil. Pendant la partie, l'émetteur peut mettre le chronomètre en pause et corriger un envoi avec « Annuler le dernier envoi ».</p>
+      </div>
+      <p class="clock-disclaimer">⏱ <b>Temps indicatif :</b> les temps affichés aux spectateurs sont retransmis depuis le smartphone de l'émetteur et peuvent différer légèrement du temps réel de la salle. En cas d'écart, <b>le pendule de l'arbitre fait foi</b> — l'affichage spectateur donne une idée fidèle du temps restant, sans prétention officielle.</p>
+    </div>
+
+    <div id="startSummary" class="start-summary" style="display:none;">
+      <span class="summary-chip">🏁 <b id="summaryMatchName">Finale du championnat national</b></span>
+      <span class="summary-chip summary-score" id="summaryScore">🏅 —</span>
+      <span class="summary-chip" id="summaryPositions">Position 1 : Joueur A · Position 2 : Joueur B</span>
+      <span class="summary-chip" id="summaryFirst">Commence : Joueur A</span>
+      <span class="summary-chip" id="summaryClock">⏱ 20:00 / 20:00</span>
+      <button class="mini-action-btn" id="clockToggleBtn">⏸ Mettre en pause</button>
+      <button class="mini-action-btn" id="summarySetupBtn">Nouvelle partie / reconfigurer</button>
+    </div>
+  </div>
+</section>
+
+<main class="stage">
+
+  <!-- ================= ÉMETTEUR ================= -->
+  <section id="emitterSection">
+    <p class="device-label">Côté émetteur — 1 smartphone au bord de la table</p>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="phone-screen">
+        <div class="phone-head">
+          <div class="row1">
+            <div class="title">SCRABBLE <span>LIVE</span> <em class="title-role">· Émission</em></div>
+            <button class="conn-chip" id="connChip" type="button" title="État de la diffusion — touchez pour resynchroniser">
+              <span class="cdot"></span><span id="connText">Connexion…</span>
+            </button>
+            <button class="conn-chip conn-btn" id="shareBtn" type="button" title="Faire rejoindre les spectateurs (code QR)">⤴ Rejoindre</button>
+          </div>
+          <div class="sub" id="phoneMatchSub">Finale du championnat national · 20 min/joueur · en attente du coup d'envoi</div>
+        </div>
+
+        <div class="phone-body" id="phoneBody">
+          <button class="mini-action-btn cta-saisie" id="goSaisieBtn" type="button" style="width:100%;margin-bottom:10px;">✍️ Saisir un coup</button>
+          <button class="mini-action-btn" id="archivesBtnPhone" style="width:100%;margin-bottom:12px;">🗂️ Archives des parties</button>
+          <div class="match-names">
+            <div>
+              <label for="nameAInput">Position 1 · gauche</label>
+              <input class="name-input" id="nameAInput" value="Joueur A" maxlength="24">
+            </div>
+            <div>
+              <label for="nameBInput">Position 2 · droite</label>
+              <input class="name-input" id="nameBInput" value="Joueur B" maxlength="24">
+            </div>
+          </div>
+
+          <span class="field-label" id="playerToggleLabel">Qui joue ?</span>
+          <div class="player-toggle">
+            <button class="player-btn active-a" data-player="A" id="playerBtnA"><small>Position 1</small><span class="pb-name">Joueur A</span></button>
+            <button class="player-btn" data-player="B" id="playerBtnB"><small>Position 2</small><span class="pb-name">Joueur B</span></button>
+          </div>
+
+          <div class="emit-clocks" aria-label="Chronomètres des joueurs">
+            <div class="emit-clock" id="emitClockA"><small id="emitClockNameA">Joueur A</small><b id="emitClockTimeA">20:00</b></div>
+            <div class="emit-clock" id="emitClockB"><small id="emitClockNameB">Joueur B</small><b id="emitClockTimeB">20:00</b></div>
+            <button type="button" class="emit-clock-pause" id="emitClockPauseBtn" title="Pause / reprise du chronomètre">⏸</button>
+          </div>
+          <div class="rack-hint emit-clock-hint">Compte à rebours du joueur à jouer (indicatif, comme côté spectateurs) — touchez ⏸ pour suspendre le décompte.</div>
+
+          <div class="step">
+            <p class="step-title"><span class="step-num">1</span> Le tirage</p>
+            <input class="big-input" id="rackInput" placeholder="Ex : TABLESA" maxlength="7" autocomplete="off">
+            <div class="rack-preview" id="rackPreview"></div>
+            <div class="rack-hint">Les 7 lettres tirées par le joueur (tapelez <b>*</b> pour un joker).</div>
+          </div>
+
+          <div class="step">
+            <p class="step-title"><span class="step-num">2</span> Que s'est-il passé ?</p>
+            <div class="type-pills" id="typePills">
+              <button class="type-pill active" data-type="coup">Coup joué</button>
+              <button class="type-pill" data-type="contestation">Contestation</button>
+              <button class="type-pill" data-type="sanction">Sanction arbitrale</button>
+              <button class="type-pill" data-type="change">Change</button>
+              <button class="type-pill" data-type="passe">Je passe</button>
+              <button class="type-pill" data-type="commentaire">Commentaire seul</button>
+            </div>
+          </div>
+
+          <div class="step" id="coupFields">
+            <p class="step-title"><span class="step-num">3</span> Le mot joué</p>
+            <input class="big-input" id="wordInput" placeholder="Ex : TABLES" maxlength="15" autocomplete="off">
+            <div class="grid-fields" style="margin-top:12px;">
+              <div>
+                <label class="field-label" for="posInput">Position de départ</label>
+                <input class="big-input" id="posInput" placeholder="H8" maxlength="3" autocomplete="off" style="text-align:center;">
+              </div>
+              <div>
+                <span class="field-label">Sens</span>
+                <div class="sens-toggle">
+                  <button class="sens-btn active" data-dir="H" id="dirH">H →</button>
+                  <button class="sens-btn" data-dir="V" id="dirV">V ↓</button>
+                </div>
+              </div>
+            </div>
+            <div class="mini-grid-wrap">
+              <div class="mini-grid-label"><span>Plateau — touchez la 1ère case du mot</span><b id="posEcho">H8</b></div>
+              <div class="mini-board" id="miniBoard"></div>
+              <div class="pos-hint" id="posHint">Touchez la case de départ sur le plateau, ou tapez la position (ex : H8).</div>
+              <div class="mini-legend">
+                <span><i style="background:#d95f4b"></i>Mot ×3</span>
+                <span><i style="background:#eda7b5"></i>Mot ×2 ★</span>
+                <span><i style="background:#4a7fb5"></i>Lett. ×3</span>
+                <span><i style="background:#bcd6ec"></i>Lett. ×2</span>
+              </div>
+            </div>
+            <div class="auto-score" id="scorePanel"></div>
+          </div>
+
+          <div class="step" id="contestFields" style="display:none;">
+            <p class="step-title"><span class="step-num">3</span> Décision après vérification dans l'ODS</p>
+            <div class="outcome-list" id="outcomeList">
+              <button class="outcome-btn active demo-lock" data-outcome="all_admis"><b>Tous les mots admis</b><small>Le contestataire est pénalisé de 5 pts par mot contesté à tort (§3.5.3). Le coup reste sur la grille.</small></button>
+              <button class="outcome-btn demo-lock" data-outcome="all_refuses"><b>Tous les mots non admis</b><small>L'auteur reprend ses lettres et passe son tour : le coup est annulé et retiré de la grille (§3.5.3).</small></button>
+              <button class="outcome-btn demo-lock" data-outcome="mixte"><b>Certains admis, certains non</b><small>Coup annulé (l'auteur reprend ses lettres) + contestataire pénalisé de 5 pts par mot admis contesté à tort (§3.5.3).</small></button>
+            </div>
+            <div class="qty-row" id="contestWrongRow">
+              <span>Mots contestés à tort</span>
+              <div class="stepper">
+                <button type="button" class="demo-lock" id="contestWrongMinus" aria-label="Moins">−</button>
+                <b id="contestWrongVal">1 mot × −5</b>
+                <button type="button" class="demo-lock" id="contestWrongPlus" aria-label="Plus">+</button>
+              </div>
+            </div>
+            <div class="rack-hint" style="margin-top:8px;">Le joueur choisi ci-dessus (étape « Qui joue ? ») est le <b>contestataire</b>. La raison précise doit être écrite à l'étape 4 : elle sera affichée aux spectateurs avec la sanction appliquée.</div>
+          </div>
+
+          <div class="step" id="sanctionFields" style="display:none;">
+            <p class="step-title"><span class="step-num">3</span> Sanction arrêtée par l'arbitre</p>
+            <label class="field-label" for="sanctionSelect">Motif réglementaire — nouveau règlement</label>
+            <select id="sanctionSelect" class="sanction-select demo-lock"></select>
+            <div class="sanction-ref" id="sanctionRef"></div>
+            <div class="qty-row" id="sanctionQtyRow" style="display:none;">
+              <span id="sanctionQtyLabel">Quantité</span>
+              <div class="stepper">
+                <button type="button" class="demo-lock" id="sanctionMinus" aria-label="Moins">−</button>
+                <b id="sanctionQtyVal">1</b>
+                <button type="button" class="demo-lock" id="sanctionPlus" aria-label="Plus">+</button>
+              </div>
+            </div>
+            <div class="sanction-effect" id="sanctionPointsPreview"></div>
+            <div class="rack-hint" style="margin-top:8px;">Le joueur sanctionné est celui choisi ci-dessus. La pénalité sera déduite de son cumul et visible par les spectateurs. La <b>raison exacte</b> doit être précisée à l'étape 4.</div>
+          </div>
+
+          <div class="step" id="changeFields" style="display:none;">
+            <p class="step-title"><span class="step-num">3</span> Le change</p>
+            <label class="field-label" for="changedLettersInput">Lettres changées (remises au sac)</label>
+            <input class="big-input" id="changedLettersInput" placeholder="Ex : AEI" maxlength="7" autocomplete="off">
+            <div class="rack-preview" id="changedPreview"></div>
+            <div class="qty-row">
+              <span>Nombre de lettres changées</span>
+              <div class="stepper">
+                <button type="button" class="demo-lock" id="changedMinus" aria-label="Moins">−</button>
+                <b id="changedCountVal">1 lettre</b>
+                <button type="button" class="demo-lock" id="changedPlus" aria-label="Plus">+</button>
+              </div>
+            </div>
+            <div class="pos-hint" id="changeHint">Tapez les lettres changées : le nombre se règle automatiquement. Vous pouvez aussi ajuster le nombre avec + / − et préciser les lettres correspondantes.</div>
+          </div>
+
+          <div class="step">
+            <p class="step-title"><span class="step-num">4</span> <span id="commentLabel">Commentaire (optionnel)</span></p>
+            <div class="auto-comment-preview">
+              <div class="acp-label">Commentaire automatique selon l'action choisie</div>
+              <div class="acp-text" id="autoCommentText">« … »</div>
+            </div>
+            <textarea class="comment-box" id="commentInput" placeholder="Ex : « L'arbitre confirme le mot après vérification dans l'ODS… »"></textarea>
+          </div>
+
+          <div class="phone-history">
+            <h4>Derniers envois</h4>
+            <div id="phoneHistory"><span class="ph-empty">Aucun envoi pour le moment.</span></div>
+          </div>
+        </div>
+
+        <div class="sendbar">
+          <button class="undo-btn demo-lock" id="undoBtn" disabled>↩ <span id="undoBtnText">Annuler le dernier envoi</span></button>
+          <button class="send-btn" id="sendBtn"><span id="sendText">Envoyer aux spectateurs</span><span class="arrow">→</span></button>
+          <div class="send-note">Visible en direct, sans rafraîchir — Internet ou Wi-Fi de la salle</div>
+        </div>
+      </div>
+    </div>
+    <p class="phone-caption">Conçu pour être utilisé <b>d'une seule main</b>, sans regarder l'écran en permanence : gros boutons, saisie en 4 étapes, confirmation visuelle immédiate.</p>
+  </section>
+
+  <!-- ================= SPECTATEUR ================= -->
+  <section id="spectatorSection">
+    <p class="device-label">Côté spectateur — ce que voit le public, en direct</p>
+    <div class="browser">
+      <div class="browser-bar">
+        <div class="browser-dots"><i style="background:#e0655a"></i><i style="background:#e8b84b"></i><i style="background:#6dbf73"></i></div>
+        <div class="url-pill"><span class="lock">●</span> live.scrabble-finale.fr/finale-en-direct</div>
+        <div class="last-update" id="lastUpdate">En attente du premier coup</div>
+      </div>
+
+      <div class="spectator">
+        <div class="spec-head">
+          <div>
+            <div class="comp" id="specMatchComp">Championnat national · Finale · 20 min par joueur</div>
+            <h3 id="specMatchTitle">Finale du championnat national</h3>
+          </div>
+          <span class="live-badge" id="specLiveBadge"><span class="dot"></span><span id="specLiveText">EN DIRECT</span></span>
+        </div>
+
+        <div class="scoreboard">
+          <div class="sb-side left playing" id="sbSideA">
+            <div class="sb-id">
+              <div class="sb-name"><span class="pcolor" style="background:#5aa2e8"></span><span id="specNameA">Joueur A</span><span class="turn-badge">À JOUER</span></div>
+              <div class="sb-score"><span id="specScoreA">0</span><small>pts</small></div>
+              <div><span class="sb-clock" id="specClockA">⏱ 20:00</span></div>
+            </div>
+          </div>
+          <div class="sb-center">
+            <div class="vs-badge">VS</div>
+            <div><span class="gap-pill" id="gapText">Égalité parfaite</span></div>
+            <div class="pen-pill" id="sanctionTotalsEl"></div>
+          </div>
+          <div class="sb-side right" id="sbSideB">
+            <div class="sb-id">
+              <div class="sb-name"><span class="pcolor" style="background:#f08a80"></span><span id="specNameB">Joueur B</span><span class="turn-badge">À JOUER</span></div>
+              <div class="sb-score"><span id="specScoreB">0</span><small>pts</small></div>
+              <div><span class="sb-clock" id="specClockB">⏱ 20:00</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="clock-note" id="clockNote">⏱ Chronomètre en attente du coup d'envoi — temps indicatifs retransmis par l'émetteur, le pendule de l'arbitre fait foi en cas d'écart.</div>
+        <div class="match-banner" id="matchBanner" style="display:none;"></div>
+        <div class="correction-banner" id="correctionBanner" style="display:none;"></div>
+
+        <div class="racks-row">
+          <div class="rack-unit">
+            <div class="rack-label"><span class="pcolor" style="background:#5aa2e8"></span><span class="rack-owner" id="rackOwnerA">Chevalet — Joueur A</span><span class="rack-status" id="rackStatusA">En attente du tirage</span></div>
+            <div class="rack-holder"><div class="rack-tiles" id="specRackA"></div></div>
+          </div>
+          <div class="rack-unit">
+            <div class="rack-label"><span class="pcolor" style="background:#f08a80"></span><span class="rack-owner" id="rackOwnerB">Chevalet — Joueur B</span><span class="rack-status" id="rackStatusB">En attente du tirage</span></div>
+            <div class="rack-holder"><div class="rack-tiles" id="specRackB"></div></div>
+          </div>
+        </div>
+
+        <div class="spec-main">
+          <div>
+            <div class="board-frame"><div class="board-grid" id="board"></div></div>
+            <div class="board-legend">
+              <span><i style="background:#d95f4b"></i>Mot ×3</span>
+              <span><i style="background:#eda7b5"></i>Mot ×2</span>
+              <span><i style="background:#4a7fb5"></i>Lettre ×3</span>
+              <span><i style="background:#bcd6ec"></i>Lettre ×2</span>
+              <span><i style="background:#f0e4c3"></i>Case normale</span>
+            </div>
+            <div class="bag-panel" id="bagPanel">
+              <div class="bag-head">
+                <div>
+                  <h4>🛍️ Reliquat dans le sac</h4>
+                  <p class="bag-sub" id="bagSub">Distribution officielle (102 tuiles) − plateau − chevalets transmis.</p>
+                </div>
+                <div class="bag-total"><span id="bagTotal">102</span><small>tuiles au sac</small></div>
+              </div>
+              <div class="bag-grid" id="bagGrid"></div>
+              <div class="bag-notes" id="bagNotes"></div>
+              <p class="bag-foot">Chiffres déduits du plateau et des chevalets transmis par l'émetteur, au fur et à mesure de la partie : les lettres piochées pour compléter un chevalet après un coup ou un change sont déduites dès que le tirage suivant est transmis.</p>
+            </div>
+            <div class="last-move-card" id="lastMoveCard"></div>
+          </div>
+
+          <aside class="feed-col">
+            <h4><span class="dot" style="background:#c62f3b"></span> Fil de la partie</h4>
+            <div class="feed" id="feed">
+              <div class="feed-empty">La partie va commencer…<br>Dès que l'émetteur enverra le premier tirage et le premier coup, <b>la grille et le fil se mettront à jour automatiquement</b> sur cette page, sans aucun rafraîchissement.</div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="spec-foot">
+          <button class="replay-btn" id="replayBtn">Revoir la partie coup par coup <small>ÉTAPE 2</small></button>
+          <button class="replay-btn summary-btn" id="summaryBtn">📋 Résumé de la partie</button>
+          <button class="replay-btn" id="archivesBtn">🗂️ Archives des parties</button>
+          <span class="hint">Le replay et le classement coup par coup viendront avec la version connectée.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-controls">
+      <button class="demo-btn" id="demoBtn">▶ Lancer une partie d'exemple (finale fictive)</button>
+      <button class="reset-btn" id="resetBtn">Réinitialiser</button>
+    </div>
+    <p class="viewer-caption">La partie d'exemple joue 9 événements : ouverture sur l'étoile, croisements avec primes calculées automatiquement, une sanction de pendule (−5 pts), puis une contestation vérifiée dans l'ODS (−5 pts pour contestation à tort)… tout est saisi dans le téléphone de gauche et apparaît ici en temps réel, comme le fera le serveur WebSocket.</p>
+  </section>
+</main>
+
+<section class="how">
+  <h2>Comment ça fonctionnera le jour de la finale</h2>
+  <div class="how-grid">
+    <div class="how-card">
+      <div class="n">1</div>
+      <h3>L'émetteur saisit sur son smartphone</h3>
+      <p>Une personne au bord de la table ouvre la page d'émission sur son téléphone. À chaque coup : <b>tirage</b>, puis le mot posé sur le <b>plateau miniature</b> — le <b>score est calculé automatiquement</b> (primes, mots croisés, +50 Scrabble). En cas de <b>contestation ou de sanction</b>, elle choisit la décision du nouveau règlement et précise la <b>raison affichée aux spectateurs</b>. Quatre étapes, dix secondes.</p>
+    </div>
+    <div class="how-card">
+      <div class="n">2</div>
+      <h3>L'information part immédiatement</h3>
+      <p>Au toucher de « Envoyer », les données partent vers le serveur par <b>WebSocket</b> : de façon permanente et instantanée. Si Internet coupe, bascule automatique vers le <b>Wi-Fi / réseau local de la salle</b> — les deux modes sont prévus.</p>
+    </div>
+    <div class="how-card">
+      <div class="n">3</div>
+      <h3>Le public suit sans rien toucher</h3>
+      <p>Les spectateurs ouvrent un simple lien. La <b>grille 15×15</b>, les cumuls, les chevalets et le fil de commentaires se mettent à jour <b>tout seuls</b>, coup après coup — finie la salle à quitter pour ne pas faire de bruit.</p>
+    </div>
+  </div>
+  <div class="next-step">
+    <b>Prochaine étape (version connectée)</b> : brancher cette maquette sur un petit serveur temps réel (WebSocket) qui relaiera chaque envoi du téléphone vers tous les spectateurs, enverra les données en <b>Internet public</b> comme en <b>réseau local de la salle</b>, et conservera toute la partie pour le <b>replay coup par coup</b> après la finale. C'est exactement le modèle « émetteur → spectateurs » des systèmes de la FFSc et de Diptyque, mais en outil libre, léger et autonome pour votre championnat.
+  </div>
+</section>
+
+<footer>Maquette de design — Scrabble Live · Inspirée du « Scrabble en direct » de la FFSc, du Diptyque et du modèle BROADCAST d'Internet Scrabble Club.</footer>
+
+<!-- Résumé de la partie (vue spectateur type feuille de marque) -->
+<div class="summary-overlay" id="summaryOverlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+  <div class="summary-modal">
+    <div class="summary-head">
+      <div>
+        <div class="summary-kicker" id="summaryKicker">Scrabble classique — en direct</div>
+        <h3 id="summaryTitle">Résumé de la partie</h3>
+        <p class="summary-sub" id="summarySub">La partie n'a pas encore commencé.</p>
+      </div>
+      <button class="summary-close" id="summaryCloseBtn" aria-label="Fermer le résumé">×</button>
+    </div>
+    <div class="summary-body">
+      <div>
+        <div class="summary-board-wrap"><div class="board-grid" id="summaryBoard"></div></div>
+        <div class="board-legend">
+          <span><i style="background:#d95f4b"></i>Mot ×3</span>
+          <span><i style="background:#eda7b5"></i>Mot ×2</span>
+          <span><i style="background:#4a7fb5"></i>Lettre ×3</span>
+          <span><i style="background:#bcd6ec"></i>Lettre ×2</span>
+        </div>
+      </div>
+      <div class="summary-cols">
+        <div>
+          <div class="summary-player"><span id="summaryNameA">Joueur A</span><span class="sp-score" id="summaryScoreA">0</span></div>
+          <div id="summaryListA"></div>
+          <div class="summary-adjust" id="summaryAdjustA"></div>
+        </div>
+        <div>
+          <div class="summary-player b"><span id="summaryNameB">Joueur B</span><span class="sp-score" id="summaryScoreB">0</span></div>
+          <div id="summaryListB"></div>
+          <div class="summary-adjust" id="summaryAdjustB"></div>
+        </div>
+      </div>
+    </div>
+    <div class="summary-foot" id="summaryFoot"></div>
+    <div class="summary-decisions" id="summaryDecisions"></div>
+    <div id="archiveCurrentRow" style="margin-top:14px;">
+      <button class="mini-action-btn" id="archiveCurrentBtn">💾 Archiver cette partie dans les archives</button>
+      <span class="rack-hint" id="archiveCurrentHint" style="margin-left:8px;"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Archives des parties (bibliotheque consultable a tout moment) -->
+<div class="summary-overlay" id="archivesOverlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="archivesTitle">
+  <div class="summary-modal">
+    <div class="summary-head">
+      <div>
+        <div class="summary-kicker">Bibliothèque des parties</div>
+        <h3 id="archivesTitle">🗂️ Archives des parties</h3>
+        <p class="summary-sub" id="archivesSub">Les résumés conservés s'afficheront ici.</p>
+      </div>
+      <button class="summary-close" id="archivesCloseBtn" aria-label="Fermer les archives">×</button>
+    </div>
+    <div class="archives-filters">
+      <input class="name-input" id="archiveSearchInput" placeholder="Rechercher un joueur ou une partie — ex : Alice, Finale…" maxlength="40">
+      <button class="mini-action-btn" id="archiveClearSearchBtn" style="display:none;">Effacer la recherche</button>
+    </div>
+    <div class="archive-stats" id="archiveStats"></div>
+    <div class="archives-list" id="archivesList"></div>
+    <div class="bag-foot" id="archivesStorageNote"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;">
+      <button class="mini-action-btn" id="archiveNowBtn">💾 Archiver la partie en cours</button>
+      <button class="mini-action-btn" id="exportAllArchivesBtn">⬇ Exporter toutes les archives (JSON)</button>
+      <label class="mini-action-btn" for="importArchivesInput" style="cursor:pointer;">⬆ Importer un fichier d'archives</label>
+      <input type="file" id="importArchivesInput" accept="application/json,.json" style="display:none;">
+      <button class="mini-action-btn danger" id="clearArchivesBtn">Tout effacer</button>
+    </div>
+    <p class="bag-foot">Exportez régulièrement le fichier JSON pour conserver les archives hors de ce navigateur ou les partager ; la version connectée les hébergera sur le serveur avec un lien pérenne par partie.</p>
+  </div>
+</div>
+
+<!-- Replay coup par coup -->
+<div class="summary-overlay" id="replayOverlay" style="display:none;z-index:210;" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
+  <div class="summary-modal">
+    <div class="summary-head">
+      <div>
+        <div class="summary-kicker">Replay coup par coup</div>
+        <h3 id="replayTitle">Revoir la partie</h3>
+        <p class="summary-sub" id="replaySub">Chaque arrêt montre l'état exact après l'envoi correspondant.</p>
+      </div>
+      <button class="summary-close" id="replayCloseBtn" aria-label="Fermer le replay">×</button>
+    </div>
+    <div class="summary-body">
+      <div>
+        <div class="summary-board-wrap"><div class="board-grid" id="replayBoard"></div></div>
+        <div class="board-legend">
+          <span><i style="background:#d95f4b"></i>Mot ×3</span>
+          <span><i style="background:#eda7b5"></i>Mot ×2</span>
+          <span><i style="background:#4a7fb5"></i>Lettre ×3</span>
+          <span><i style="background:#bcd6ec"></i>Lettre ×2</span>
+        </div>
+      </div>
+      <div>
+        <div class="replay-step-label" id="replayStepLabel">Coup d'envoi — plateau vide</div>
+        <div id="replayScores" style="margin-top:10px;"></div>
+        <div class="summary-foot" id="replayRacks" style="border-top:none;padding-top:8px;margin-top:6px;"></div>
+        <div class="replay-controls">
+          <button class="mini-action-btn" id="replayPrevBtn" type="button">⏮ Précédent</button>
+          <button class="mini-action-btn" id="replayPlayBtn" type="button">▶ Lecture</button>
+          <button class="mini-action-btn" id="replayNextBtn" type="button">Suivant ⏭</button>
+          <span class="replay-counter" id="replayCounter">0 / 0</span>
+        </div>
+        <input class="replay-range" id="replayRange" type="range" min="0" max="0" step="1" value="0" aria-label="Position dans la partie">
+        <p class="bag-foot">Glissez le curseur ou utilisez Précédent / Suivant pour revenir sur n'importe quel coup ; Lecture rejoue la partie automatiquement.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/qr.js"></script>
+<script src="js/app.js"></script>
+<script src="js/ui-spectateur.js"></script>
+<script src="js/ui-emetteur.js"></script>
+<script src="js/net.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

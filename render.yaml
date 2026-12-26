@@ -1,0 +1,26 @@
+# Déploiement gratuit sur Render (https://render.com) — aucune carte bancaire.
+# Render lit ce fichier et configure tout seul : type de service, plan gratuit,
+# commande de démarrage, adresse de santé.
+#
+# Marche à suivre complète : GUIDE-RENDER.md (à la racine de ce dossier).
+services:
+  - type: web
+    name: scrabble-live
+    runtime: node
+    plan: free                     # gratuit, sans carte bancaire
+    region: frankfurt              # proche de l'Europe de l'Ouest
+    buildCommand: "npm install --omit=dev"   # aucune dépendance : instantané
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Code émetteur : indispensable sur une adresse publique.
+      # Render vous demandera de le choisir au moment du déploiement.
+      - key: EMITTER_TOKEN
+        sync: false
+      # Les données (partie en cours) vivent dans le disque local, effacé à
+      # chaque redémarrage : l'émetteur renvoie l'état tout seul à la reconnexion.
+      - key: DATA_DIR
+        value: ./data
